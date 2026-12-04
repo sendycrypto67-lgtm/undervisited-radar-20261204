@@ -24,8 +24,10 @@ program projects that 30-day total from its own 14-day history:
 - **Spike check.** Each day is compared with its own fitted trend; a day
   more than 3x above trend marks a spike game, whose growth horizon is cut
   to 40%. Spikes fade within days; steady growth does not.
-- **Staying power.** Favorites share and session length stretch the
-  growth horizon (21 days at full quality) between 60% and 100%.
+- **Staying power.** Favorites share (saturating at a 0.06 share) and
+  session length stretch the growth horizon (21 days at full quality)
+  between 60% and 100%; favorites carry slightly more weight (0.55)
+  than session length (0.45).
 - **Projection.** Daily visits grow at the shrunk rate for the horizon,
   then stay flat; the 30-day sum plus visits so far is the projected total.
 
@@ -41,8 +43,8 @@ One exception, the viral fill: when at least eight games clear the
 breakout line on projection, the week very likely has ten or more real
 breakouts and the scoring denominator is capped at ten ranks, so extra
 picks up to ten are free. The list is then filled to ten, first with the
-next-best older games, then with the two strongest new launches by current
-daily level.
+next-best older games, then with the two strongest new launches by
+projected total.
 
 ## How it works
 
@@ -71,14 +73,14 @@ Checked against the kit's 13 example snapshots with the kit's own checker
 | p03 | 0.7654 | 0.4 | pass |
 | p04 | 0.5531 | 0.4 | pass |
 | p05 | 0.6367 | 0.4 | pass |
-| p06 | 0.4483 | 0.4 | pass |
-| p07 | 0.7760 | 0.4 | pass |
-| p08 | 0.8572 | 0.4 | pass |
-| p09 | 0.7530 | 0.4 | pass |
+| p06 | 0.5857 | 0.4 | pass |
+| p07 | 0.7215 | 0.4 | pass |
+| p08 | 0.7936 | 0.4 | pass |
+| p09 | 0.8454 | 0.4 | pass |
 | p10 | 1.0000 | 0.4 | pass |
 | p11 | 1.0000 | 0.4 | pass |
 | p12 | 1.0000 | 0.4 | pass |
 
 12/12 practice snapshots pass the 0.4 bar, 10/12 pass the 0.6 bar, total
-score 9.02/12. All 13 cases run in under 1 second total (limit: 2 seconds
+score 9.13/12. All 13 cases run in under 1 second total (limit: 2 seconds
 per case), and two runs write byte-identical outputs.
