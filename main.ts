@@ -1,144 +1,55 @@
-// Undervisited Radar: rank the next Roblox breakout.
-//
-// Every eligible game (visits < 25,000) gets a projected 30-day total:
-// a winsorized log-linear fit of its daily visits since release, shrunk
-// toward zero, grown from a robust level for a quality-scaled horizon,
-// then flat. Picks clear 120,000 projected visits with a growth rate of
-// at least 0.06/day. How many we name depends on the week: the platform
-// drift (median growth of established games) tells a viral week from a
-// quiet one and a dead one, and quiet weeks name few, viral weeks ten,
-// dead weeks none.
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-
-const IN = process.env.MAKEFUN_INPUT_DIR || '/input';
-const OUT = process.env.MAKEFUN_OUTPUT_DIR || '/output';
-
-// Proper median; drift below uses the upper median instead.
-const med = (a: number[]) => {
-  const s = [...a].sort((x, y) => x - y), n = s.length;
-  return n % 2 ? s[n >> 1] : (s[(n >> 1) - 1] + s[n >> 1]) / 2;
-};
-
-// Projected 30-day total for one game, or null when it cannot be scored.
-function project(g: any): { id: string; proj: number; r: number; d: number } | null {
-  const dv: number[] = Array.isArray(g.daily_visits) ? g.daily_visits : [];
-  const n = Math.min(+g.days_since_release || 0, dv.length);
-  const post = dv.slice(dv.length - n);
-  const nz = post.filter((v) => v > 0);
-  if (!nz.length) return null;
-  // Winsorized log-linear fit over the days since release only.
-  let m = med(post);
-  if (m <= 0) m = med(nz);
-  const lo = 0.2 * m, hi = 5 * m;
-  const ys = post.map((v) => Math.log(Math.max(Math.min(Math.max(v, lo), hi), 1)));
-  const nn = ys.length, mx = (nn - 1) / 2;
-  const my = ys.reduce((a, b) => a + b, 0) / nn;
-  let sxx = 0, sxy = 0;
-  ys.forEach((y, i) => { sxx += (i - mx) ** 2; sxy += (i - mx) * (y - my); });
-  const r = sxx ? sxy / sxx : 0, a = my - r * mx;
-  let se = 0;
-  if (nn >= 3 && sxx > 0) {
-    let sse = 0;
-    ys.forEach((y, i) => { const e = y - (a + r * i); sse += e * e; });
-    se = Math.sqrt(Math.max(sse, 0) / (nn - 2) / sxx);
-  }
-  // Shrink the slope toward zero by half its standard error.
-  let rs = r - Math.sign(r) * 0.5 * se;
-  if ((r > 0) !== (rs > 0)) rs = 0;
-  // Robust level: median of the last three non-zero days, capped at 3x
-  // the median day, so a spike's tail cannot pose as a high level.
-  const lvl = Math.min(med(nz.slice(-3)), 3 * m);
-  // A day over 3x its fitted trend is a spike: growth fades fast.
-  let spike = false;
-  for (let i = 0; i < nn; i++) {
-    const f = Math.exp(a + r * i);
-    if (f > 0 && post[i] > 3 * f) { spike = true; break; }
-  }
-  // Staying power: favorites share (saturates at 0.06) and session
-  // length (ramps 8 to 24 minutes) stretch the growth horizon.
-  const fs = g.visits > 0 ? g.favorites / g.visits : 0;
-  const qf = Math.min(fs / 0.06, 1);
-  const qs = Math.min(Math.max((g.avg_session_min - 8) / 16, 0), 1);
-  let h = 21 * (0.5 + 0.5 * (0.55 * qf + 0.45 * qs));
-  if (spike) h *= 0.4;
-  // Grow at the shrunk rate for the horizon, then flat, for 30 days.
-  let tot = +g.visits || 0;
-  for (let t = 1; t <= 30; t++) tot += lvl * Math.exp(rs * Math.min(t, h));
-  return { id: String(g.id), proj: tot, r: rs, d: +g.days_since_release || 0 };
+import fs from'node:fs';
+let A=Math.min,B=Math.max,L=Math.log,E=Math.exp,I=process.env.MAKEFUN_INPUT_DIR||'/input',O=process.env.MAKEFUN_OUTPUT_DIR||'/output';
+let m=a=>{a=[...a].sort((x,y)=>x-y);let n=a.length;return n%2?a[n>>1]:(a[n/2-1]+a[n/2])/2};
+let V=g=>Array.isArray(g.daily_visits)?g.daily_visits:[];
+function p(g){
+let v=V(g),n=A(+g.days_since_release||0,v.length),t=v.slice(v.length-n),z=t.filter(v=>v>0);
+if(!z.length)return null;
+let d=m(t);if(d<=0)d=m(z);
+let l=.2*d,h=5*d,y=t.map(v=>L(B(A(B(v,l),h),1))),q=y.length,c=(q-1)/2,s=y.reduce((a,b)=>a+b,0)/q,u=0,w=0;
+y.forEach((k,i)=>{u+=(i-c)**2;w+=(i-c)*(k-s)});
+let r=u?w/u:0,a=s-r*c,e=0;
+if(q>=3&&u>0)e=Math.sqrt(B(y.reduce((f,k,i)=>f+(k-(a+r*i))**2,0),0)/(q-2)/u);
+let o=r-Math.sign(r)*.5*e;if((r>0)!==(o>0))o=0;
+let k=y.some((_,i)=>{let f=E(a+r*i);return f>0&&t[i]>3*f}),x=A(m(z.slice(-3)),3*d);
+let F=g.visits>0?g.favorites/g.visits:0,Q=A(F/.06,1),S=A(B((g.avg_session_min-8)/16,0),1),H=21*(.5+.5*(.55*Q+.45*S));
+if(k)H*=.4;
+let T=+g.visits||0;
+for(let i=1;i<=30;i++)T+=x*E(o*A(i,H));
+return{id:String(g.id),proj:T,r:o,d:+g.days_since_release||0}
 }
-
-// Median log growth of established games: the week's platform drift.
-function drift(games: any[]): number {
-  const vals: number[] = [];
-  for (const g of games) {
-    if (!(g.visits >= 25000) || !(g.days_since_release >= 14)) continue;
-    const dv: number[] = Array.isArray(g.daily_visits) ? g.daily_visits : [];
-    if (dv.length < 3) continue;
-    const a = (dv[0] + dv[1] + dv[2]) / 3;
-    const b = (dv[dv.length - 3] + dv[dv.length - 2] + dv[dv.length - 1]) / 3;
-    if (a > 0) vals.push(Math.log(b / a));
-  }
-  if (!vals.length) return 0;
-  vals.sort((x, y) => x - y);
-  return vals[vals.length >> 1];
+function D(G){
+let v=[];
+for(let g of G){
+if(!(g.visits>=25000)||!(g.days_since_release>=14))continue;
+let d=V(g);
+if(d.length<3)continue;
+let a=(d[0]+d[1]+d[2])/3,b=(d[d.length-3]+d[d.length-2]+d[d.length-1])/3;
+if(a>0)v.push(L(b/a))
 }
-
-function rank(games: any[]): string[] {
-  const scored = games
-    .filter((g) => g && typeof g.id === 'string' && +g.visits < 25000)
-    .map(project)
-    .filter((x): x is NonNullable<typeof x> => x !== null);
-  const dr = drift(games);
-  if (dr < -0.175) return []; // dead week: nothing breaks out
-  const byProj = (x: { proj: number }) => -x.proj;
-  const old = scored.filter((x) => x.d >= 5);
-  const strict = old
-    .filter((x) => x.proj >= 120000 && x.r >= 0.06)
-    .sort((a, b) => byProj(a) - byProj(b));
-  if (dr > 0.1) {
-    // Viral week: ten or more real breakouts, fill the list to ten.
-    const picks = strict.slice(0, 10).map((x) => x.id);
-    if (strict.length >= 8 && picks.length < 10) {
-      const rest = old
-        .filter((x) => !picks.includes(x.id) && x.proj >= 100000)
-        .sort((a, b) => byProj(a) - byProj(b));
-      for (const x of rest) {
-        if (picks.length >= 10) break;
-        picks.push(x.id);
-      }
-      const young = scored
-        .filter((x) => x.d < 5 && !picks.includes(x.id) && x.proj >= 100000 && x.r >= 0.06)
-        .sort((a, b) => byProj(a) - byProj(b));
-      for (const x of young.slice(0, 2)) {
-        if (picks.length >= 10) break;
-        picks.push(x.id);
-      }
-    }
-    return picks;
-  }
-  // Quiet week: name up to 3, normal week up to 6; below the strict bar,
-  // take the best games projected over 90,000. Extra picks up to the
-  // week's breakout count cost nothing in the score's denominator, so
-  // the marginal pick is worth its chance of being right.
-  const k = dr < -0.03 ? 3 : 6;
-  const picks = strict.slice(0, k).map((x) => x.id);
-  const tier = old
-    .filter((x) => !picks.includes(x.id) && x.proj >= 90000 && x.r >= 0.06)
-    .sort((a, b) => byProj(a) - byProj(b));
-  for (const x of tier) {
-    if (picks.length >= k) break;
-    picks.push(x.id);
-  }
-  return picks;
+if(!v.length)return 0;
+v.sort((x,y)=>x-y);
+return v[v.length>>1]
 }
-
-mkdirSync(OUT, { recursive: true });
-for (const file of readdirSync(IN).filter((f) => f.endsWith('.in')).sort()) {
-  const id = file.slice(0, -3);
-  let ranked: string[] = [];
-  try {
-    const snap = JSON.parse(readFileSync(`${IN}/${file}`, 'utf8'));
-    if (snap && Array.isArray(snap.games)) ranked = rank(snap.games);
-  } catch { ranked = []; }
-  writeFileSync(`${OUT}/${id}.out`, JSON.stringify({ ranked }));
+function R(G){
+let S=G.filter(g=>g&&typeof g.id==='string'&&+g.visits<25000).map(p).filter(Boolean),d=D(G),C=(a,b)=>-a.proj+b.proj;
+if(d<-.175)return[];
+let o=S.filter(x=>x.d>=5),s=o.filter(x=>x.proj>=120000&&x.r>=.06).sort(C);
+if(d>.1){
+let P=s.slice(0,10).map(x=>x.id);
+if(s.length>=8&&P.length<10){
+o.filter(x=>!P.includes(x.id)&&x.proj>=100000).sort(C).forEach(x=>P.length<10&&P.push(x.id));
+S.filter(x=>x.d<5&&!P.includes(x.id)&&x.proj>=100000&&x.r>=.06).sort(C).slice(0,2).forEach(x=>P.length<10&&P.push(x.id))
+}
+return P
+}
+let k=d<-.03?3:6,P=s.slice(0,k).map(x=>x.id);
+o.filter(x=>!P.includes(x.id)&&x.proj>=90000&&x.r>=.06).sort(C).forEach(x=>P.length<k&&P.push(x.id));
+return P
+}
+fs.mkdirSync(O,{recursive:true});
+for(let f of fs.readdirSync(I).filter(f=>f.endsWith('.in')).sort()){
+let i=f.slice(0,-3),r=[];
+try{let s=JSON.parse(fs.readFileSync(`${I}/${f}`,'utf8'));if(s&&Array.isArray(s.games))r=R(s.games)}catch{r=[]}
+fs.writeFileSync(`${O}/${i}.out`,JSON.stringify({ranked:r}))
 }
