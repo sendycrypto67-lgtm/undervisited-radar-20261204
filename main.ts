@@ -1,3 +1,5 @@
+// Undervisited Radar: ranks Roblox games under 25k visits most likely
+// to pass 100k in 30 days. Deterministic, stdlib only, no network.
 import fs from'node:fs';
 let A=Math.min,B=Math.max,L=Math.log,E=Math.exp,I=process.env.MAKEFUN_INPUT_DIR||'/input',O=process.env.MAKEFUN_OUTPUT_DIR||'/output';
 let m=a=>{a=[...a].sort((x,y)=>x-y);let n=a.length;return n%2?a[n>>1]:(a[n/2-1]+a[n/2])/2};
